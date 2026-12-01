@@ -1,0 +1,671 @@
+
+---
+import { getCollection, render } from "astro:content";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("posts");
+
+  return posts.map((post) => ({
+    params: {
+      slug: post.id,
+    },
+    props: {
+      post,
+    },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+
+const formattedDate = post.data.dateAdded.toLocaleDateString("en-IN", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+// Extract YouTube video ID from supported URL formats
+const sourceUrl = post.data.sourceUrl;
+
+const youtubeMatch = sourceUrl.match(
+  /(?:youtube\.com\/(?:watch\?.*?v=|shorts\/|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
+);
+
+const youtubeId = youtubeMatch?.[1];
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <meta name="description" content={post.data.description} />
+
+    <title>{post.data.title} | Curio</title>
+
+    <meta property="og:title" content={post.data.title} />
+    <meta property="og:description" content={post.data.description} />
+    <meta property="og:type" content="article" />
+  </head>
+  <script>
+    const shareBtn = document.getElementById("share-btn");
+    const copyBtn = document.getElementById("copy-btn");
+    const copyText = document.getElementById("copy-text");
+
+    shareBtn?.addEventListener("click", async () => {
+      const url = window.location.href;
+      const title = document.title;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title,
+            url,
+          });
+        } catch (err) {
+          // User cancelled sharing
+        }
+      } else {
+        await navigator.clipboard.writeText(url);
+        shareBtn.querySelector("#share-text").textContent = "Copied!";
+        setTimeout(() => {
+          shareBtn.querySelector("#share-text").textContent = "Share";
+        }, 2000);
+      }
+    });
+
+    copyBtn?.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(window.location.href);
+
+      copyText.textContent = "Copied!";
+
+      setTimeout(() => {
+        copyText.textContent = "Copy link";
+      }, 2000);
+    });
+  </script>
+  <body>
+    <header class="header">
+      <div class="header-inner">
+        <a href="/" class="logo">curio<span>.</span></a>
+
+        <nav>
+          <a href="/">Discover</a>
+          <a href="/#about">About</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="article-container">
+      <a href="/" class="back-link">← Back to discoveries</a>
+
+      <div class="article-header">
+        <div class="meta">
+          <span class="category">{post.data.category}</span>
+          <span class="separator">·</span>
+          <span>{post.data.contentType}</span>
+          <span class="separator">·</span>
+          <span>{formattedDate}</span>
+        </div>
+
+        <h1>{post.data.title}</h1>
+
+        <p class="description">
+          {post.data.description}
+        </p>
+
+        <div class="tags">
+          {post.data.tags.map((tag) => (
+            <span class="tag">#{tag}</span>
+          ))}
+        </div>
+      </div>
+      <div class="share-actions">
+        <button id="share-btn" class="share-btn">
+          <span id="share-icon">↗</span>
+          <span id="share-text">Share</span>
+        </button>
+
+        <button id="copy-btn" class="copy-btn">
+          <span id="copy-text">Copy link</span>
+        </button>
+      </div>
+      {youtubeId && (
+        <section class="video-section">
+          <div class="video-container">
+            <iframe
+              src={`https://www.youtube.com/embed/${youtubeId}`}
+              title={post.data.title}
+              loading="lazy"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowfullscreen
+            ></iframe>
+          </div>
+          <p class="video-caption">
+            Original video · {post.data.source}
+          </p>
+        </section>
+      )}
+
+      <section class="source-box">
+        <div class="source-details">
+          <span class="source-label">ORIGINAL CONTENT BY</span>
+
+          <div class="author">
+            {post.data.authorUrl ? (
+              <a
+                href={post.data.authorUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {post.data.author}
+              </a>
+            ) : (
+              <span>{post.data.author}</span>
+            )}
+          </div>
+
+          <div class="source-platform">
+            Originally shared on {post.data.source}
+          </div>
+        </div>
+
+        <a
+          class="original-button"
+          href={post.data.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          View original ↗
+        </a>
+      </section>
+
+      <article class="article-content">
+        <Content />
+      </article>
+
+      <section class="bottom-source">
+        <div class="bottom-source-label">GO DEEPER</div>
+
+        <h2>Explore the original content</h2>
+
+        <p>
+          Curio brings interesting ideas together. Explore the original
+          content and support the creator.
+        </p>
+
+        <a
+          class="bottom-source-button"
+          href={post.data.sourceUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Visit original source ↗
+        </a>
+      </section>
+
+      <a href="/" class="back-link bottom-back">
+        ← Explore more discoveries
+      </a>
+    </main>
+
+    <footer class="footer">
+      <div class="footer-inner">
+        <a href="/" class="logo">curio<span>.</span></a>
+        <p>Ideas worth keeping.</p>
+        <span class="copyright">© 2026 Curio</span>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap");
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: #f8f6f1;
+    color: #26342c;
+    font-family: "DM Sans", sans-serif;
+  }
+
+  .header {
+    border-bottom: 1px solid #e7e3db;
+    background: #f8f6f1;
+  }
+
+  .header-inner {
+    max-width: 1200px;
+    margin: auto;
+    padding: 22px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .logo {
+    font-family: "Playfair Display", serif;
+    font-size: 34px;
+    font-weight: 700;
+    color: #25372d;
+    text-decoration: none;
+    letter-spacing: -1.5px;
+  }
+
+  .logo span {
+    color: #8c9b80;
+  }
+
+  nav {
+    display: flex;
+    gap: 30px;
+  }
+
+  nav a {
+    text-decoration: none;
+    color: #536157;
+    font-size: 14px;
+  }
+
+  nav a:hover {
+    color: #25372d;
+  }
+
+  .article-container {
+    max-width: 850px;
+    margin: auto;
+    padding: 55px 28px 100px;
+  }
+
+  .back-link {
+    display: inline-block;
+    text-decoration: none;
+    color: #66756a;
+    font-size: 14px;
+    margin-bottom: 40px;
+  }
+
+  .back-link:hover {
+    color: #26342c;
+  }
+
+  .article-header {
+    margin-bottom: 40px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    color: #7a857b;
+    font-size: 13px;
+  }
+
+  .category {
+    color: #7c8a78;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .separator {
+    color: #c2c8bf;
+  }
+
+  h1 {
+    font-family: "Playfair Display", serif;
+    font-size: clamp(42px, 7vw, 72px);
+    line-height: 1.15;
+    letter-spacing: -2px;
+    font-weight: 500;
+    margin: 25px 0;
+  }
+
+  .description {
+    color: #667168;
+    font-size: 18px;
+    line-height: 1.8;
+    max-width: 750px;
+  }
+
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 22px;
+  }
+
+  .tag {
+    color: #788378;
+    font-size: 13px;
+    background: #eeece5;
+    padding: 7px 12px;
+    border-radius: 30px;
+  }
+
+  /* Video */
+
+  .video-section {
+    margin: 45px 0;
+  }
+
+  .video-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #e5e2d9;
+    border-radius: 18px;
+  }
+
+  .video-container iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+
+  .video-caption {
+    font-size: 13px;
+    color: #7b857b;
+    margin-top: 12px;
+  }
+
+  /* Original creator */
+
+  .source-box {
+    background: #e8e9e1;
+    border: 1px solid #e0e1d8;
+    border-radius: 18px;
+    padding: 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    margin: 45px 0;
+  }
+
+  .source-label {
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    font-weight: 700;
+    color: #778276;
+  }
+
+  .author {
+    margin-top: 10px;
+    font-size: 19px;
+    font-weight: 600;
+    color: #29372e;
+  }
+
+  .author a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .author a:hover {
+    text-decoration: underline;
+  }
+
+  .source-platform {
+    margin-top: 7px;
+    font-size: 13px;
+    color: #6a766b;
+  }
+
+  .original-button {
+    display: inline-block;
+    text-decoration: none;
+    background: #29382e;
+    color: white;
+    padding: 14px 22px;
+    border-radius: 10px;
+    font-size: 14px;
+    white-space: nowrap;
+    transition: background 0.2s;
+  }
+
+  .original-button:hover {
+    background: #415449;
+  }
+
+  /* Markdown content */
+
+  .article-content {
+    font-size: 17px;
+    line-height: 1.9;
+    color: #465449;
+  }
+
+  .article-content h2 {
+    font-family: "Playfair Display", serif;
+    font-size: 35px;
+    font-weight: 500;
+    color: #29372e;
+    margin-top: 45px;
+    margin-bottom: 20px;
+  }
+
+  .article-content h3 {
+    font-family: "Playfair Display", serif;
+    font-size: 26px;
+    font-weight: 500;
+    color: #29372e;
+    margin-top: 35px;
+  }
+
+  .article-content p {
+    margin-bottom: 25px;
+  }
+
+  .article-content a {
+    color: #536e59;
+  }
+
+  .article-content blockquote {
+    border-left: 3px solid #8c9b80;
+    padding-left: 25px;
+    margin-left: 0;
+    color: #6c786d;
+    font-style: italic;
+  }
+
+  .article-content ul,
+  .article-content ol {
+    padding-left: 25px;
+  }
+
+  .article-content img {
+    max-width: 100%;
+    border-radius: 12px;
+  }
+
+  /* Bottom source */
+
+  .bottom-source {
+    margin-top: 65px;
+    padding: 35px;
+    background: #eeece5;
+    border-radius: 18px;
+  }
+
+  .bottom-source-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: #7b8878;
+  }
+
+  .bottom-source h2 {
+    font-family: "Playfair Display", serif;
+    font-size: 32px;
+    font-weight: 500;
+    color: #29372e;
+    margin: 15px 0;
+  }
+
+  .bottom-source p {
+    color: #687369;
+    line-height: 1.8;
+  }
+
+  .bottom-source-button {
+    display: inline-block;
+    margin-top: 12px;
+    padding: 14px 20px;
+    background: #29382e;
+    color: white;
+    text-decoration: none;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .bottom-source-button:hover {
+    background: #415449;
+  }
+
+  .bottom-back {
+    margin-top: 35px;
+  }
+
+  /* Footer */
+
+  .footer {
+    border-top: 1px solid #e2ded6;
+  }
+
+  .footer-inner {
+    max-width: 1200px;
+    margin: auto;
+    padding: 30px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .footer .logo {
+    font-size: 28px;
+  }
+
+  .footer p,
+  .copyright {
+    color: #798279;
+    font-size: 13px;
+  }
+  .share-actions {
+    display: flex;
+    gap: 12px;
+    margin: 24px 0;
+    flex-wrap: wrap;
+  }
+
+  .share-btn,
+  .copy-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 30px;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: 0.2s ease;
+  }
+
+  .share-btn {
+    background: #1c1c1c;
+    color: white;
+    border: 1px solid #1c1c1c;
+  }
+
+  .share-btn:hover {
+    background: #333;
+  }
+
+  .copy-btn {
+    background: transparent;
+    color: #333;
+    border: 1px solid #d6d2ca;
+  }
+
+  .copy-btn:hover {
+    background: #f1eee8;
+  }
+
+  /* Responsive */
+
+  @media (max-width: 600px) {
+    .header-inner {
+      padding: 18px 20px;
+    }
+
+    .logo {
+      font-size: 29px;
+    }
+
+    nav {
+      gap: 18px;
+    }
+
+    .article-container {
+      padding: 40px 20px 70px;
+    }
+
+    h1 {
+      font-size: 46px;
+      letter-spacing: -1px;
+    }
+
+    .description {
+      font-size: 16px;
+    }
+
+    .video-container {
+      border-radius: 12px;
+    }
+
+    .source-box {
+      flex-direction: column;
+      align-items: stretch;
+      padding: 23px;
+    }
+
+    .original-button {
+      text-align: center;
+    }
+
+    .article-content {
+      font-size: 16px;
+    }
+
+    .article-content h2 {
+      font-size: 30px;
+    }
+
+    .bottom-source {
+      padding: 25px;
+    }
+
+    .bottom-source h2 {
+      font-size: 28px;
+    }
+
+    .footer-inner {
+      padding: 25px 20px;
+      flex-wrap: wrap;
+    }
+
+    .copyright {
+      width: 100%;
+    }
+  }
+</style>
